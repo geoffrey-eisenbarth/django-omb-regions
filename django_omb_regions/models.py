@@ -117,6 +117,7 @@ class County(models.Model):
 
 class Region(models.Model):
   Category = RegionCategory
+  DelineationBulletin = DelineationBulletin
 
   category = models.CharField(
     max_length=20,

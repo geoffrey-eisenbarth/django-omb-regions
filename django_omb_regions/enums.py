@@ -79,6 +79,7 @@ class DelineationBulletin(TextChoices):
 
   NA = "NA", _("Not Applicable")
   B0304 = "B0304", _("OMB Bulletin No. 03-04, June 6, 2003")
+  B0403 = "B0403", _("OMB Bulletin No. 04-03, February 18, 2004")
   B0701 = "B0701", _("OMB Bulletin No. 07-01, December 18, 2006")
   B1002 = "B1002", _("OMB Bulletin No. 10-02, December 1, 2009")  # M1
   B1301 = "B1301", _("OMB Bulletin No. 13-01, February 28, 2013")  # M2

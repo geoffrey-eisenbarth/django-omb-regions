@@ -20,11 +20,10 @@ if TYPE_CHECKING:
   from typing import Any
 
 
-#: OMB delineation reference files keyed by bulletin.  The 2003 file is the
-#: December 2003 tabulation of the first (2000-standard) CBSAs; 2013 onward are
-#: the standard ``list1`` delineation files.
+#: OMB delineation reference files keyed by bulletin.
 DELINEATION_FILES = {
-  DelineationBulletin.B0304: "https://www2.census.gov/programs-surveys/metro-micro/geographies/reference-files/2003/historical-delineation-files/0312cbsas-csas.xls",
+  DelineationBulletin.B0304: "https://www2.census.gov/programs-surveys/metro-micro/geographies/reference-files/2003/historical-delineation-files/030606omb-cbsa-csa.xls",
+  DelineationBulletin.B0403: "https://www2.census.gov/programs-surveys/metro-micro/geographies/reference-files/2003/historical-delineation-files/0312cbsas-csas.xls",
   DelineationBulletin.B1301: "https://www2.census.gov/programs-surveys/metro-micro/geographies/reference-files/2013/delineation-files/list1.xls",
   DelineationBulletin.B1501: "https://www2.census.gov/programs-surveys/metro-micro/geographies/reference-files/2015/delineation-files/list1.xls",
   DelineationBulletin.B1701: "https://www2.census.gov/programs-surveys/metro-micro/geographies/reference-files/2017/delineation-files/list1.xls",
@@ -37,8 +36,8 @@ DELINEATION_FILES = {
 #: components down to county) plus ``list6`` (CSA -> component CBSA).
 LEGACY_DELINEATION_FILES = {
   DelineationBulletin.B0701: {
-    "components": "https://www2.census.gov/programs-surveys/metro-micro/geographies/reference-files/2007/historical-delineation-files/list1.txt",
-    "combined": "https://www2.census.gov/programs-surveys/metro-micro/geographies/reference-files/2007/historical-delineation-files/list6.txt",
+    "components": "https://www2.census.gov/programs-surveys/metro-micro/geographies/reference-files/2006/historical-delineation-files/list1.txt",
+    "combined": "https://www2.census.gov/programs-surveys/metro-micro/geographies/reference-files/2006/historical-delineation-files/list6.txt",
   },
   DelineationBulletin.B1002: {
     "components": "https://www2.census.gov/programs-surveys/metro-micro/geographies/reference-files/2009/historical-delineation-files/list1.txt",
@@ -176,7 +175,7 @@ class Command(RegionSyncBaseCommand):
   ) -> pd.DataFrame:
     """Parse a pre-``list1`` fixed-width delineation into the modern shape.
 
-    The 2009 tabulation ships as two fixed-width text files: ``list1`` maps
+    The historical tabulations ship as two fixed-width text files: ``list1`` maps
     each CBSA (and metropolitan division) down to its component counties, and
     ``list6`` maps each CSA to its component CBSAs.  This joins them into the
     one-county-per-row frame ``_build_records`` expects, with the same column

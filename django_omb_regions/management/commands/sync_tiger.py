@@ -19,7 +19,7 @@ if TYPE_CHECKING:
 class Command(BaseCommand):
   help = "Downloads and imports US States and Counties from Census TIGER/Line"
 
-  LEGACY_COUNTY_YEAR = 2014
+  LEGACY_COUNTY_YEARS = (2014, 2013)
 
   CURRENT_TIGER_URL: str = (
     "https://www2.census.gov/geo/tiger/GENZ{year}/shp/"
@@ -239,25 +239,25 @@ class Command(BaseCommand):
     resolution: str,
     missing_only: bool,
   ) -> None:
-    legacy_dir = os.path.join(tmp_dir, "legacy-counties")
-    os.makedirs(legacy_dir, exist_ok=True)
-    shp = self._download_and_extract(
-      self._build_tiger_url("county", self.LEGACY_COUNTY_YEAR, resolution),
-      legacy_dir,
-      "county",
-      County,
-    )
-    current_codes = set(County.objects.values_list("code", flat=True))
-    missing_codes = {
-      code for code in self._iter_county_codes(shp) if code not in current_codes
-    }
-    if not missing_codes:
-      return
-    self._import_counties(
-      shp,
-      missing_only=missing_only,
-      code_filter=missing_codes,
-    )
+    for year in self.LEGACY_COUNTY_YEARS:
+      legacy_dir = os.path.join(tmp_dir, f"legacy-counties-{year}")
+      os.makedirs(legacy_dir, exist_ok=True)
+      shp = self._download_and_extract(
+        self._build_tiger_url("county", year, resolution),
+        legacy_dir,
+        "county",
+        County,
+      )
+      current_codes = set(County.objects.values_list("code", flat=True))
+      missing_codes = {
+        code for code in self._iter_county_codes(shp) if code not in current_codes
+      }
+      if missing_codes:
+        self._import_counties(
+          shp,
+          missing_only=missing_only,
+          code_filter=missing_codes,
+        )
 
   def _iter_county_codes(self, shp_path: str) -> list[str]:
     layer = DataSource(shp_path)[0]

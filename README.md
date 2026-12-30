@@ -162,6 +162,19 @@ came from. Data keyed to a bulletin can join `Region` on it to reconstruct the
 membership that was in effect at that time, instead of always seeing the latest
 boundaries.
 
+### Historical delineation approximations
+
+The historical Bedford city, Virginia, county-equivalent is imported from 2013
+TIGER data. Modern Bedford County geometry includes the former city, so the two
+county shapes overlap. County shapes are not versioned by delineation.
+
+The B0701 and B1002 delineations include the part of Sullivan city in Crawford
+County, Missouri, in the St. Louis MSA. Since memberships are whole-county only,
+the import omits Crawford County from the MSA and derived regions. This
+understates the legal OMB geography. Certain Census Bureau datasets, including
+the 2007 Economic Census and Nonemployer Statistics, exclude this place-part
+from their tabulations. The command warns when applying these approximations.
+
 ## Running the tests
 
 The test suite is integration-first and exercises the models, managers,

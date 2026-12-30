@@ -4,6 +4,7 @@ from django_omb_regions.enums import DelineationBulletin
 from django_omb_regions.management.commands.sync_omb_regions import (
   Command,
   OmbRegionRecord,
+  OmbRegionSource,
 )
 from django_omb_regions.models import Region
 
@@ -99,3 +100,58 @@ def test_rerun_updates_existing_state_portions(grid):
     "48001",
     "48003",
   }
+
+
+def _legacy_line(cbsa_code, county_code="", title=""):
+  return f"{cbsa_code:<5}   {'':<5}   {county_code:<5}{title}"
+
+
+def _b0701_source():
+  components = "\n".join(
+    [
+      _legacy_line("31340", title="Lynchburg, VA Metropolitan Statistical Area"),
+      _legacy_line("31340", "51515", "Bedford city, VA"),
+      _legacy_line("31340", "51019", "Bedford County, VA"),
+      _legacy_line("41180", title="St. Louis, MO-IL Metropolitan Statistical Area"),
+      _legacy_line("41180", "29055", "Crawford County, MO (pt.)*"),
+      _legacy_line("41180", "29099", "Jefferson County, MO"),
+    ]
+  )
+  combined = "\n".join(
+    [
+      f"{'476':<3}  {'':<5}St. Louis-St. Charles-Farmington, MO-IL "
+      "Combined Statistical Area",
+      f"{'476':<3}  {'41180':<5}",
+    ]
+  )
+  command = Command()
+  frame = command._parse_legacy_components(components)
+  csa_titles, cbsa_to_csa = command._parse_legacy_combined(combined)
+  frame["CSA Code"] = frame["CBSA Code"].map(cbsa_to_csa)
+  frame["CSA Title"] = frame["CSA Code"].map(
+    lambda code: csa_titles.get(code) if code else None
+  )
+  return OmbRegionSource(DelineationBulletin.B0701, frame)
+
+
+@pytest.mark.parametrize(
+  "bulletin", [DelineationBulletin.B0701, DelineationBulletin.B1002]
+)
+def test_legacy_st_louis_omits_partial_crawford_with_warning(bulletin):
+  source = _b0701_source()
+  source = OmbRegionSource(bulletin, source.dataframe)
+
+  with pytest.warns(UserWarning) as caught:
+    records = Command()._build_records([source], category=None)
+
+  messages = [str(warning.message) for warning in caught]
+  assert any("Crawford County, MO" in message for message in messages)
+  assert any("understates OMB" in message for message in messages)
+  metro_records = {
+    record.code: record for record in records if record.category == Region.Category.MSA
+  }
+  assert metro_records["31340"].county_code == ("51019", "51515")
+  assert metro_records["41180"].county_code == ("29099",)
+  csa = next(record for record in records if record.category == Region.Category.CSA)
+  assert csa.code == "476"
+  assert csa.county_code == ("29099",)

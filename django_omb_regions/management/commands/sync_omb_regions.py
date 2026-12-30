@@ -33,14 +33,13 @@ DELINEATION_FILES = {
   DelineationBulletin.B2301: "https://www2.census.gov/programs-surveys/metro-micro/geographies/reference-files/2023/delineation-files/list1_2023.xlsx",
 }
 
-#: Bulletins whose reference files predate the single-sheet ``list1`` layout
-#: and are instead published as fixed-width text: ``list1`` (CBSA + division
-#: components down to county) plus ``list6`` (CSA -> component CBSA).  ``B1002``
-#: (the December 2009 tabulation) is the delineation the 2007 Economic Census
-#: and 2007-2011 Nonemployer Statistics tabulate; its CSAs add counties to the
-#: 2003 footprint (e.g. Dallas-Fort Worth CSA 206 gains Fannin and Grayson,
-#: still Texas-only) that the 2003 snapshot lacks.
+#: Bulletins published as fixed-width text: ``list1`` (CBSA + division
+#: components down to county) plus ``list6`` (CSA -> component CBSA).
 LEGACY_DELINEATION_FILES = {
+  DelineationBulletin.B0701: {
+    "components": "https://www2.census.gov/programs-surveys/metro-micro/geographies/reference-files/2007/historical-delineation-files/list1.txt",
+    "combined": "https://www2.census.gov/programs-surveys/metro-micro/geographies/reference-files/2007/historical-delineation-files/list6.txt",
+  },
   DelineationBulletin.B1002: {
     "components": "https://www2.census.gov/programs-surveys/metro-micro/geographies/reference-files/2009/historical-delineation-files/list1.txt",
     "combined": "https://www2.census.gov/programs-surveys/metro-micro/geographies/reference-files/2009/historical-delineation-files/list6.txt",
@@ -202,7 +201,7 @@ class Command(RegionSyncBaseCommand):
     cbsa_titles: dict[str, str] = {}
     cbsa_levels: dict[str, str] = {}
     division_titles: dict[str, str] = {}
-    rows: list[tuple[str, str | None, str]] = []
+    rows: list[tuple[str, str | None, str, str]] = []
     for line in text.splitlines():
       code = line[_LEGACY_L1_CBSA].strip()
       if not code.isdigit():
@@ -211,7 +210,7 @@ class Command(RegionSyncBaseCommand):
       county = line[_LEGACY_L1_COUNTY].strip()
       title = line[_LEGACY_L1_TITLE].strip()
       if county:
-        rows.append((code, division or None, county))
+        rows.append((code, division or None, county, title))
       elif division:
         if title.endswith(_LEGACY_DIVISION_SUFFIX):
           division_titles[division] = title[: -len(_LEGACY_DIVISION_SUFFIX)]
@@ -224,7 +223,12 @@ class Command(RegionSyncBaseCommand):
 
     df = pd.DataFrame(
       rows,
-      columns=["CBSA Code", "Metropolitan Division Code", "full_code"],
+      columns=[
+        "CBSA Code",
+        "Metropolitan Division Code",
+        "full_code",
+        "County Title",
+      ],
     )
     df["CBSA Title"] = df["CBSA Code"].map(cbsa_titles)
     df["Metropolitan/Micropolitan Statistical Area"] = df["CBSA Code"].map(cbsa_levels)
@@ -267,6 +271,20 @@ class Command(RegionSyncBaseCommand):
         df, delineation_bulletin=source.delineation_bulletin
       )
       df = df[df["CBSA Code"].notna() & df["full_code"].notna()].copy()
+      if source.delineation_bulletin in {
+        DelineationBulletin.B0701,
+        DelineationBulletin.B1002,
+      }:
+        crawford = (df["CBSA Code"] == "41180") & (df["full_code"] == "29055")
+        if crawford.any():
+          warnings.warn(
+            f"{source.delineation_bulletin.value} omits Crawford County, MO "
+            "from St. Louis region memberships because only part of Sullivan "
+            "city in the county belongs to the legal OMB delineation. "
+            "The resulting geography understates OMB's delineation.",
+            stacklevel=2,
+          )
+        df = df[~crawford].copy()
 
       for label, group in df.groupby("Metropolitan/Micropolitan Statistical Area"):
         record_category = CATEGORY_BY_LABEL.get(str(label))

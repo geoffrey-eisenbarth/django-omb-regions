@@ -19,7 +19,10 @@ if TYPE_CHECKING:
 class Command(BaseCommand):
   help = "Downloads and imports US States and Counties from Census TIGER/Line"
 
-  LEGACY_COUNTY_YEARS = (2014, 2013)
+  LEGACY_COUNTY_YEARS = (2014, 2013, 2000)
+  COUNTY_2000_URL = (
+    "https://www2.census.gov/geo/tiger/TIGER2009/tl_2009_us_county00.zip"
+  )
 
   CURRENT_TIGER_URL: str = (
     "https://www2.census.gov/geo/tiger/GENZ{year}/shp/"
@@ -179,6 +182,8 @@ class Command(BaseCommand):
     missing_only: bool,
     *,
     code_filter: set[str] | None = None,
+    code_field: str = "GEOID",
+    name_field: str = "NAME",
   ) -> None:
     self.stdout.write(self.style.SUCCESS("--- Importing Counties ---"))
     layer = DataSource(shp_path)[0]
@@ -189,7 +194,7 @@ class Command(BaseCommand):
 
     with transaction.atomic():
       for feature in layer:
-        county_code = str(feature.get("GEOID"))
+        county_code = str(feature.get(code_field))
         if code_filter is not None and county_code not in code_filter:
           continue
         if missing_only and County.objects.filter(code=county_code).exists():
@@ -204,7 +209,7 @@ class Command(BaseCommand):
           code=county_code,
           fips2=county_code[:2],
           fips3=county_code[2:],
-          name=f"{feature.get('NAME')}, {state.postal_code}",
+          name=f"{feature.get(name_field)}, {state.postal_code}",
           postal_code=state.postal_code,
           shape=self._as_multipolygon(feature.geom.geos),
           state=state,
@@ -242,26 +247,41 @@ class Command(BaseCommand):
     for year in self.LEGACY_COUNTY_YEARS:
       legacy_dir = os.path.join(tmp_dir, f"legacy-counties-{year}")
       os.makedirs(legacy_dir, exist_ok=True)
+      is_2000 = year == 2000
+      url = (
+        self.COUNTY_2000_URL
+        if is_2000
+        else self._build_tiger_url("county", year, resolution)
+      )
+      code_field = "CNTYIDFP00" if is_2000 else "GEOID"
+      name_field = "NAME00" if is_2000 else "NAME"
       shp = self._download_and_extract(
-        self._build_tiger_url("county", year, resolution),
+        url,
         legacy_dir,
         "county",
         County,
+        shp_name_contains="_county00" if is_2000 else None,
       )
       current_codes = set(County.objects.values_list("code", flat=True))
       missing_codes = {
-        code for code in self._iter_county_codes(shp) if code not in current_codes
+        code
+        for code in self._iter_county_codes(shp, code_field=code_field)
+        if code not in current_codes
       }
       if missing_codes:
         self._import_counties(
           shp,
           missing_only=missing_only,
           code_filter=missing_codes,
+          code_field=code_field,
+          name_field=name_field,
         )
 
-  def _iter_county_codes(self, shp_path: str) -> list[str]:
+  def _iter_county_codes(
+    self, shp_path: str, *, code_field: str = "GEOID"
+  ) -> list[str]:
     layer = DataSource(shp_path)[0]
-    return [str(feature.get("GEOID")) for feature in layer]
+    return [str(feature.get(code_field)) for feature in layer]
 
   def _as_multipolygon(self, geometry: GEOSGeometry) -> MultiPolygon:
     if geometry.srid is None:

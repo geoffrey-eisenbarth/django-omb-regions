@@ -167,6 +167,9 @@ boundaries.
 The historical Bedford city, Virginia, county-equivalent is imported from 2013
 TIGER data. Modern Bedford County geometry includes the former city, so the two
 county shapes overlap. County shapes are not versioned by delineation.
+Missing 2000 county-equivalents are also imported from historical TIGER data;
+these can overlap newer counties and use full-detail rather than generalized
+shapes, regardless of the requested resolution.
 
 The B0701 and B1002 delineations include the part of Sullivan city in Crawford
 County, Missouri, in the St. Louis MSA. Since memberships are whole-county only,

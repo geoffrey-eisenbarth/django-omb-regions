@@ -159,7 +159,9 @@ class Command(RegionSyncBaseCommand):
         url = DELINEATION_FILES[delineation_bulletin]
         response = requests.get(url, timeout=(10, 120))
         response.raise_for_status()
-        dataframe = pd.read_excel(io.BytesIO(response.content), skiprows=2)
+        dataframe = pd.read_excel(
+          io.BytesIO(response.content), skiprows=2, engine="calamine"
+        )
       sources.append(
         OmbRegionSource(
           delineation_bulletin=delineation_bulletin,

@@ -27,9 +27,9 @@ pip install django-omb-regions
 pip install "django-omb-regions[ingest]"
 ```
 
-The `ingest` extra adds `requests`, `pandas`, `titlecase`, `openpyxl`, and
-`xlrd`, which are only needed when running the `sync_*` management commands, not
-at serving time.
+The `ingest` extra adds `requests`, `pandas`, `titlecase`, `python-calamine`, and
+`certifi`, which are only needed when running the `sync_*` management commands,
+not at serving time.
 
 Add the app to your settings:
 

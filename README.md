@@ -54,14 +54,23 @@ sync. Run the ingest commands in order:
 
 ```bash
 python manage.py sync_tiger
+python manage.py sync_county_changes
 python manage.py sync_omb_regions
 python manage.py sync_static_regions
 ```
 
 - `sync_tiger` loads states and counties from Census TIGER/Line.
+- `sync_county_changes` loads dated county-equivalent transitions, sets County
+  validity dates, and verifies exact memberships against TIGER 2000, 2013,
+  2014, and 2023. Use `--year YYYY` to validate an additional/requested year.
 - `sync_omb_regions` loads OMB CBSA, MSA, MIC, MDIV, and CSA regions plus Census
   divisions and regions.
 - `sync_static_regions` loads curated static region definitions.
+
+`sync_county_changes` requires the schema migration and `sync_tiger` data first.
+It updates only county-change records and County validity dates; it does not
+change County geometry, Region membership, or publisher-specific adoption
+schedules. The default TIGER self-check year is 2023.
 
 ### Custom static region definitions
 
@@ -106,10 +115,29 @@ document the bulletin and year you ingest.
 ## Models
 
 - `State`: US states keyed by FIPS.
-- `County`: counties keyed by 5-digit FIPS, with a polygon `shape`.
+- `County`: counties keyed by 5-digit FIPS, with a polygon `shape` and an
+  optional official validity interval. `County.objects.as_of(date)` treats
+  `valid_from` as inclusive and `valid_to` as exclusive;
+  `County.objects.for_reference_year(year)` uses January 1 of that year.
+- `CountyChange`: directed county-code changes with their effective date,
+  change kind, source, and optional transferred population. Its code endpoints
+  are strings rather than foreign keys, so pre-TIGER predecessors can be
+  recorded. `CountyChange.objects.successors(code)`,
+  `.predecessors(code)`, and `.recodes()` expose the edge graph and pure-recode
+  mapping. `to_code_created` marks the incoming edge that starts a destination
+  unit; this distinguishes a new unit formed from `PART` edges from a
+  continuing unit that merely receives territory.
 - `Region`: aggregations above the county (OMB CBSA, MSA, MIC, MDIV, CSA, Census
   regions and divisions, and custom categories). Carries a `delineation_bulletin`
   and a `counties` membership relation.
+
+County lifecycle dates describe the official county-equivalent units, not
+historical boundaries or publisher adoption. In particular, Connecticut's
+Federal Register notice does not specify a calendar-day effective date; the
+library uses January 1, 2022, the Census reference-year boundary for products
+using the new planning regions. The dated source extractions are preserved in
+[`docs/source_snapshots`](docs/source_snapshots). Boundary corrections with no
+effective date in the Census source are not assigned an invented date.
 
 ## Custom categories
 

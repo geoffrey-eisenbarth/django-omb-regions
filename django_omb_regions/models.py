@@ -4,7 +4,7 @@ from django.contrib.gis.geos import MultiPolygon, Polygon
 from django.utils.translation import gettext_lazy as _
 
 from .enums import DelineationBulletin, RegionCategory, region_category_choices
-from .querysets import RegionQuerySet
+from .querysets import CountyChangeQuerySet, CountyQuerySet, RegionQuerySet
 
 WGS_SRID = 4326  # World Geodetic System 1984
 AREA_SRID = 2163  # US National Atlas Equal Area
@@ -92,6 +92,20 @@ class County(models.Model):
     related_name="counties",
     verbose_name=_("State"),
   )
+  valid_from = models.DateField(
+    null=True,
+    blank=True,
+    verbose_name=_("Valid From"),
+    help_text=_("Inclusive effective date; blank means before tracked history."),
+  )
+  valid_to = models.DateField(
+    null=True,
+    blank=True,
+    verbose_name=_("Valid To"),
+    help_text=_("Exclusive effective date; blank means still current."),
+  )
+
+  objects = CountyQuerySet.as_manager()
 
   class Meta:
     ordering = ["code"]
@@ -113,6 +127,56 @@ class County(models.Model):
     self.sq_miles = projected.area * SQ_M_TO_SQ_MI
     if save:
       self.save()
+
+
+class CountyChange(models.Model):
+  class Kind(models.TextChoices):
+    RECODE = "RECODE", _("Same territory, new code")
+    MERGE = "MERGE", _("Unit ceased; territory added to successor")
+    SPLIT = "SPLIT", _("Unit ceased; territory divided among successors")
+    PART = "PART", _("Continuing unit transferred part of its territory")
+    REDEFINE = "REDEFINE", _("State county-equivalent system replaced")
+
+  effective_date = models.DateField(verbose_name=_("Effective Date"))
+  kind = models.CharField(
+    max_length=10,
+    choices=Kind.choices,
+    verbose_name=_("Change Type"),
+  )
+  from_code = models.CharField(max_length=5, verbose_name=_("From County Code"))
+  to_code = models.CharField(max_length=5, verbose_name=_("To County Code"))
+  population = models.IntegerField(
+    null=True,
+    blank=True,
+    verbose_name=_("Population Transferred"),
+  )
+  description = models.TextField(verbose_name=_("Description"))
+  source_url = models.URLField(max_length=500, verbose_name=_("Source URL"))
+  to_code_created = models.BooleanField(
+    default=False,
+    verbose_name=_("Creates Destination Unit"),
+    help_text=_(
+      "Marks an incoming edge that establishes a new county-equivalent code, "
+      "including units created from multiple parts."
+    ),
+  )
+
+  objects = CountyChangeQuerySet.as_manager()
+
+  class Meta:
+    ordering = ["effective_date", "from_code", "to_code"]
+    verbose_name = _("County Change")
+    verbose_name_plural = _("County Changes")
+
+    constraints = [
+      models.UniqueConstraint(
+        name="django_omb_regions_countychange_unique_edge",
+        fields=["effective_date", "kind", "from_code", "to_code"],
+      ),
+    ]
+
+  def __str__(self) -> str:
+    return f"[{self.kind} {self.effective_date}] {self.from_code} -> {self.to_code}"
 
 
 class Region(models.Model):
